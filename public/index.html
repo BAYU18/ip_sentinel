@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IP Sentinel — SIMRS Subnet Monitor</title>
+  <link rel="stylesheet" href="/style.css?v=20261125-3">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌐</text></svg>">
+</head>
+<body>
+  <!-- Header App Bar -->
+  <header class="app-header">
+    <div class="header-brand">
+      <div class="brand-icon">🌐</div>
+      <div class="brand-info">
+        <h1 class="brand-title">IP Segment Sentinel</h1>
+        <p class="brand-subtitle">SIMRS Network Monitor • 192.168.0.0/22 & 192.168.4.0/22 (2.032 Host)</p>
+      </div>
+    </div>
+
+    <!-- Scanner Control Center -->
+    <div class="header-controls">
+      <div class="live-status-pill" id="live-indicator">
+        <span class="pulse-dot"></span>
+        <span id="live-text">SSE Live</span>
+      </div>
+
+      <div class="control-group">
+        <label for="interval-select" class="ctrl-label">Interval:</label>
+        <select id="interval-select" class="ctrl-select">
+          <option value="30">30 Detik</option>
+          <option value="60" selected>60 Detik</option>
+          <option value="120">2 Menit</option>
+          <option value="300">5 Menit</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="concurrency-select" class="ctrl-label">Pacing:</label>
+        <select id="concurrency-select" class="ctrl-select">
+          <option value="3">3 Concurrency</option>
+          <option value="5" selected>5 Concurrency (Aman)</option>
+          <option value="10">10 Concurrency</option>
+        </select>
+      </div>
+
+      <button id="btn-toggle-scanner" class="btn btn-outline" title="Mulai / Jeda Auto-Scanner">
+        <span id="scanner-btn-icon">⏸</span>
+        <span id="scanner-btn-text">Jeda Scan</span>
+      </button>
+
+      <button id="btn-voice-header" class="btn btn-outline" title="Aktifkan / Jeda Voice Control">
+        <span>🎙️ Voice Control</span>
+      </button>
+
+      <button id="btn-add-host" class="btn btn-secondary" title="Tambah / Reservasi Data Host Baru">
+        <span>➕ Tambah IP</span>
+      </button>
+
+      <button id="btn-scan-now" class="btn btn-primary" title="Jalankan Ping Segment Sekarang">
+        <span>⚡ Scan Segment Ini</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Progress Bar (Hidden by default, shown during scan) -->
+  <div id="scan-progress-bar" class="progress-container" style="display: none;">
+    <div class="progress-info">
+      <span id="progress-status-text">Memindai segment...</span>
+      <span id="progress-percent-text">0%</span>
+    </div>
+    <div class="progress-track">
+      <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+    </div>
+  </div>
+
+  <main class="app-main">
+    <!-- Top 4 Metrics Summary Cards -->
+    <section class="metrics-grid">
+      <div class="metric-card card-total">
+        <div class="metric-icon">📋</div>
+        <div class="metric-content">
+          <div class="metric-label" id="stat-total-label">Total IP Terdaftar</div>
+          <div class="metric-value" id="stat-total">2.032</div>
+          <div class="metric-sub" id="stat-total-sub">8 Segment Subnet (/24)</div>
+        </div>
+      </div>
+
+      <div class="metric-card card-online">
+        <div class="metric-icon">🟢</div>
+        <div class="metric-content">
+          <div class="metric-label">Online / Berhasil Ping</div>
+          <div class="metric-value" id="stat-online">0</div>
+          <div class="metric-sub"><span id="stat-avg-lat">0.00</span> ms Rata-rata Latensi</div>
+        </div>
+      </div>
+
+      <div class="metric-card card-offline">
+        <div class="metric-icon">🟠</div>
+        <div class="metric-content">
+          <div class="metric-label">Offline / Terputus</div>
+          <div class="metric-value" id="stat-offline">0</div>
+          <div class="metric-sub">Pernah Online Sebelumnya</div>
+        </div>
+      </div>
+
+      <div class="metric-card card-never">
+        <div class="metric-icon">🔵</div>
+        <div class="metric-content">
+          <div class="metric-label">Nama User Ada (Belum Online)</div>
+          <div class="metric-value" id="stat-never">0</div>
+          <div class="metric-sub">Card Ditandai Warna Biru</div>
+        </div>
+      </div>
+
+      <div class="metric-card card-down">
+        <div class="metric-icon">🔴</div>
+        <div class="metric-content">
+          <div class="metric-label">Tidak Diketahui (Belum Online)</div>
+          <div class="metric-value" id="stat-down">0</div>
+          <div class="metric-sub">Card Ditandai Warna Merah</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter & Segment Toolbar -->
+    <section class="toolbar-section">
+      <!-- Segment Tabs -->
+      <div class="segment-tabs" id="segment-tabs">
+        <button class="tab-btn active" data-segment="all">
+          Semua Segment <span class="tab-badge" id="tab-badge-all">2.032</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.0.x">
+          192.168.0.x <span class="tab-badge" id="tab-badge-0">254</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.1.x">
+          192.168.1.x <span class="tab-badge" id="tab-badge-1">254</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.2.x">
+          192.168.2.x <span class="tab-badge" id="tab-badge-2">254</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.3.x">
+          192.168.3.x <span class="tab-badge" id="tab-badge-3">254</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.4.x">
+          192.168.4.x <span class="tab-badge" id="tab-badge-4">254</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.5.x">
+          192.168.5.x <span class="tab-badge" id="tab-badge-5">254</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.6.x">
+          192.168.6.x <span class="tab-badge" id="tab-badge-6">254</span>
+        </button>
+        <button class="tab-btn" data-segment="192.168.7.x">
+          192.168.7.x <span class="tab-badge" id="tab-badge-7">254</span>
+        </button>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="filter-row">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Cari IP, nama user, unit kerja, no pc..." autocomplete="off">
+          <button id="search-clear" class="search-clear-btn" style="display:none;">✕</button>
+        </div>
+
+        <div class="status-filters" id="status-filters">
+          <button class="filter-pill active" data-status="all">Semua Status</button>
+          <button class="filter-pill pill-online" data-status="online">🟢 Online</button>
+          <button class="filter-pill pill-offline" data-status="offline">🟠 Offline</button>
+          <button class="filter-pill pill-never" data-status="has_user">🔵 User Ada</button>
+          <button class="filter-pill pill-down" data-status="unknown">🔴 Tidak Diketahui</button>
+        </div>
+
+        <div class="view-switcher">
+          <button id="btn-view-matrix" class="view-btn active" title="Tampilan Matrix Grid Heatmap">
+            <span>▦ Matrix</span>
+          </button>
+          <button id="btn-view-table" class="view-btn" title="Tampilan Tabel Lengkap">
+            <span>☰ Tabel</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Legend Bar -->
+    <div class="legend-bar">
+      <span class="legend-title">Indikator Warna:</span>
+      <div class="legend-item"><span class="legend-dot dot-green"></span> <strong>Hijau</strong> = Ping Berhasil (Online / Aktif)</div>
+      <div class="legend-item"><span class="legend-dot dot-orange"></span> <strong>Orange</strong> = Offline (Pernah Online / Terputus)</div>
+      <div class="legend-item"><span class="legend-dot dot-blue"></span> <strong>Biru</strong> = Nama Perangkat / User Ada (Belum Pernah Online)</div>
+      <div class="legend-item"><span class="legend-dot dot-red"></span> <strong>Merah</strong> = Nama Tidak Diketahui (Belum Pernah Online)</div>
+    </div>
+
+    <!-- Active View Container -->
+    <!-- 1. Matrix View -->
+    <section id="view-matrix-container" class="view-container">
+      <div id="matrix-wrapper" class="matrix-wrapper">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+    </section>
+
+    <!-- 2. Table View -->
+    <section id="view-table-container" class="view-container" style="display: none;">
+      <div class="table-card">
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 60px;">No PC</th>
+                <th style="width: 140px;">IP Address</th>
+                <th>Nama Perangkat / User</th>
+                <th>Unit Kerja</th>
+                <th style="width: 130px;">Status</th>
+                <th id="th-sort-uptime" style="width: 155px; cursor: pointer; user-select: none;" title="Klik untuk urutkan Uptime (Terlama / Tersebentar)">Uptime <span id="uptime-sort-icon" style="opacity:0.6;">↕</span></th>
+                <th style="width: 160px;">Last Seen</th>
+                <th style="width: 100px;">Latensi</th>
+                <th style="width: 110px; text-align: center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="table-body">
+              <!-- Rendered dynamically by app.js -->
+            </tbody>
+          </table>
+        </div>
+        <div id="table-empty" class="table-empty" style="display: none;">
+          Tidak ada data host yang sesuai dengan filter pencarian.
+        </div>
+        <div class="table-footer">
+          <span id="table-count-info">Menampilkan 0 host</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Detail Modal -->
+  <div id="host-modal" class="modal-backdrop" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-status-badge" id="modal-badge">🟢 ONLINE</span>
+          <h2 class="modal-title" id="modal-ip">192.168.1.1</h2>
+        </div>
+        <button id="modal-close-btn" class="modal-close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">Nama Perangkat / User</span>
+            <span class="detail-val" id="modal-user">-</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Unit Kerja</span>
+            <span class="detail-val" id="modal-unit">-</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Nomor PC</span>
+            <span class="detail-val" id="modal-nopc">-</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Segment Subnet</span>
+            <span class="detail-val" id="modal-segment">-</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Status Reply</span>
+            <span class="detail-val" id="modal-reply-status">-</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Latensi Terakhir</span>
+            <span class="detail-val highlight" id="modal-latency">-</span>
+          </div>
+          <div class="detail-item full-width">
+            <span class="detail-label">Uptime (Online Selama)</span>
+            <span class="detail-val" id="modal-uptime">-</span>
+          </div>
+          <div class="detail-item full-width">
+            <span class="detail-label">Terakhir Dilihat (Last Seen)</span>
+            <span class="detail-val" id="modal-lastseen">-</span>
+          </div>
+          <div class="detail-item full-width">
+            <span class="detail-label">Pengecekan Terakhir (Last Checked)</span>
+            <span class="detail-val" id="modal-lastchecked">-</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Total Ping Dilakukan</span>
+            <span class="detail-val" id="modal-totalpings">0</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Sukses / Gagal Beruntun</span>
+            <span class="detail-val" id="modal-success-rate">0% / 0</span>
+          </div>
+        </div>
+
+        <!-- Edit Form Section (Capt's Feature) -->
+        <div class="edit-box">
+          <div class="edit-header">
+            <h4>✏️ Edit Informasi Perangkat & User</h4>
+          </div>
+          <div class="edit-form-grid">
+            <div class="form-field">
+              <label for="modal-input-user" class="form-label">Nama Perangkat / User</label>
+              <input type="text" id="modal-input-user" class="edit-input" placeholder="Misal: PC Kasir SIMRS / SW Cisco">
+            </div>
+            <div class="form-field">
+              <label for="modal-input-unit" class="form-label">Unit Kerja / Ruangan</label>
+              <input type="text" id="modal-input-unit" class="edit-input" placeholder="Misal: Instalasi SIMRS / Poli Gigi">
+            </div>
+          </div>
+          <div class="edit-action-row">
+            <button id="modal-btn-save-meta" class="btn btn-primary btn-sm">
+              <span id="modal-save-icon">💾</span> Simpan Perubahan
+            </button>
+            <span id="modal-save-feedback" class="save-feedback" style="display:none;"></span>
+          </div>
+        </div>
+
+        <!-- Ping Diagnostic Section -->
+        <div class="diagnostic-box">
+          <div class="diag-header">
+            <h4>Riwayat Ping Terakhir</h4>
+            <button id="modal-ping-btn" class="btn btn-primary btn-sm">
+              <span id="modal-ping-icon">⚡</span> Ping Sekarang
+            </button>
+          </div>
+          <div id="modal-ping-feedback" class="ping-feedback-banner" style="display:none;"></div>
+          <div class="history-list" id="modal-history-list">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=20261125-3"></script>
+  <script src="/voice-nav.js?v=20261125-3"></script>
+</body>
+</html>
