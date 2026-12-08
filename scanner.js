@@ -252,7 +252,8 @@ class NetworkScanner extends EventEmitter {
             last_seen: updatedHost.last_seen,
             last_checked: updatedHost.last_checked,
             last_latency_ms: updatedHost.last_latency_ms,
-            consecutive_fails: updatedHost.consecutive_fails
+            consecutive_fails: updatedHost.consecutive_fails,
+            online_since: updatedHost.online_since
           });
 
         } catch (err) {

@@ -745,6 +745,7 @@
       if (data.ok && data.host) {
         hostsMap.set(ip, data.host);
         renderModalData(data.host);
+        updateSingleHostDOM(data.host);
       }
     } catch (err) {
       console.error('[Modal Load Error]', err);
@@ -1052,6 +1053,26 @@
       }
     });
   }
+
+  // Periodically refresh Uptime & Last Seen in Table mode so durations stay realtime
+  setInterval(() => {
+    if (activeView !== 'table') return;
+    const rows = elTableBody ? elTableBody.querySelectorAll('tr[data-ip]') : [];
+    rows.forEach((row) => {
+      const ip = row.getAttribute('data-ip');
+      const host = hostsMap.get(ip);
+      if (!host) return;
+      const uptimeTd = row.children[5];
+      const lastSeenTd = row.children[6];
+      if (uptimeTd) {
+        const uptimeDur = formatUptimeDuration(host);
+        uptimeTd.innerHTML = uptimeDur ? `<span style="color:var(--color-green);font-weight:600;">${uptimeDur}</span>` : '<span style="color:var(--text-muted)">-</span>';
+      }
+      if (lastSeenTd) {
+        lastSeenTd.innerHTML = host.last_seen ? formatRelativeTime(host.last_seen) : '<span style="color:var(--color-red)">Belum pernah</span>';
+      }
+    });
+  }, 10000);
 
   // Expose Global Helper API for Voice Navigation System
   window.ipSentinel = {
